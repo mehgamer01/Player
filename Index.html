@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Custom Referer M3U8 Player</title>
+  <script src="https://cdn.jsdelivr.net/npm/hls.js@latest"></script>
+  <style>
+    * { box-sizing: border-box; font-family: sans-serif; }
+    body { background: #0f172a; color: #f8fafc; margin: 0; padding: 16px; }
+    .box { max-width: 800px; margin: auto; }
+    input { width: 100%; padding: 10px; margin: 6px 0 12px; border-radius: 8px; border: 1px solid #334155; background: #1e293b; color: #fff; }
+    button { width: 100%; padding: 12px; border: none; border-radius: 8px; background: #3b82f6; color: #fff; font-weight: bold; font-size: 16px; cursor: pointer; }
+    video { width: 100%; margin-top: 16px; border-radius: 10px; background: #000; max-height: 70vh; }
+    .controls { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+    .speed-btn { flex: 1; padding: 8px; background: #1e293b; border: 1px solid #334155; font-size: 14px; }
+    .speed-btn.active { background: #10b981; border-color: #10b981; }
+    #status { margin-top: 10px; font-size: 13px; color: #94a3b8; word-break: break-all; }
+  </style>
+</head>
+<body>
+  <div class="box">
+    <h3>Custom Referer Player</h3>
+    <label>M3U8 Video URL:</label>
+    <input type="text" id="videoUrl" placeholder="https://.../master.m3u8?...">
+
+    <label>Referer Header:</label>
+    <input type="text" id="refererUrl" value="https://appx-play.akamai.net.in/">
+
+    <button onclick="playVideo()">Play Stream</button>
+
+    <video id="video" controls playsinline></video>
+
+    <div class="controls">
+      <button class="speed-btn active" onclick="setSpeed(1, this)">1x</button>
+      <button class="speed-btn" onclick="setSpeed(1.25, this)">1.25x</button>
+      <button class="speed-btn" onclick="setSpeed(1.5, this)">1.5x</button>
+      <button class="speed-btn" onclick="setSpeed(2, this)">2x</button>
+    </div>
+    <div id="status">Ready</div>
+  </div>
+
+  <script>
+    let hls = null;
+    const video = document.getElementById('video');
+    const statusEl = document.getElementById('status');
+
+    function playVideo() {
+      const url = document.getElementById('videoUrl').value.trim();
+      const referer = document.getElementById('refererUrl').value.trim();
+      if (!url) return alert("M3U8 URL daalein!");
+
+      const proxyUrl = `/proxy?url=${encodeURIComponent(url)}&referer=${encodeURIComponent(referer)}`;
+      statusEl.textContent = "Loading stream...";
+
+      if (hls) hls.destroy();
+
+      if (Hls.isSupported()) {
+        hls = new Hls({ maxBufferLength: 30, enableWorker: true });
+        hls.loadSource(proxyUrl);
+        hls.attachMedia(video);
+        hls.on(Hls.Events.MANIFEST_PARSED, () => {
+          statusEl.textContent = "Playing";
+          video.play().catch(() => {});
+        });
+        hls.on(Hls.Events.ERROR, (_, data) => {
+          statusEl.textContent = "Error: " + data.details + (data.response ? " (HTTP " + data.response.code + ")" : "");
+        });
+      } else if (video.canPlayType('application/vnd.apple.mpegurl')) {
+        video.src = proxyUrl;
+        video.play();
+      }
+    }
+
+    function setSpeed(rate, btn) {
+      video.playbackRate = rate;
+      document.querySelectorAll('.speed-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+    }
+
+    // Auto-play agar URL mein ?url=... diya ho
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("url")) {
+      document.getElementById('videoUrl').value = params.get("url");
+      if (params.get("referer")) {
+        document.getElementById('refererUrl').value = params.get("referer");
+      }
+      playVideo();
+    }
+  </script>
+</body>
+</html>
